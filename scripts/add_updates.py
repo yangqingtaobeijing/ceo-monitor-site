@@ -11,7 +11,8 @@
 new_items.json 可以是列表，或 {"items": [...]}。每条字段：
   companyId(必填) / date(必填, YYYY-MM-DD 或 YYYY-MM) / sourceType(必填) /
   title(必填) / summary(必填) / ceo(可选，默认公司现任 CEO) /
-  url(可选) / linkLabel(可选) / verifiedAt(可选，默认今天)
+  url(可选) / linkLabel(可选) / verifiedAt(可选，默认今天) /
+  kind(可选，"daily"（默认，每日新增）或 "history"（历史归档）)
 """
 import argparse
 import datetime as dt
@@ -83,12 +84,17 @@ def add_items(raw_items, dry_run=False):
         if not title or not summary:
             errors.append(f"{tag}: title 与 summary 不能为空")
             continue
+        kind = str(it.get("kind", "daily")).strip() or "daily"
+        if kind not in ("daily", "history"):
+            errors.append(f"{tag}: kind 只能为 daily 或 history，得到 {kind!r}")
+            continue
         key = (cid, date, norm(title))
         url = str(it.get("url", "")).strip()
         if key in existing_keys:
             skipped.append({"reason": "duplicate", "companyId": cid, "date": date, "title": title})
             continue
-        if url and url.rstrip("/") in existing_urls:
+        # 历史归档允许共用公司 IR / 新闻室入口链接，仅对每日新增做 URL 去重
+        if kind == "daily" and url and url.rstrip("/") in existing_urls:
             skipped.append({"reason": "duplicate_url", "companyId": cid, "date": date, "title": title})
             continue
         new_id = make_id(cid, date, title, existing_ids)
@@ -106,7 +112,7 @@ def add_items(raw_items, dry_run=False):
             "url": url,
             "linkLabel": str(it.get("linkLabel", "")).strip() or ("原文链接" if url else ""),
             "verifiedAt": str(it.get("verifiedAt", "")).strip() or today,
-            "kind": "daily",
+            "kind": kind,
             "id": new_id,
         }
         added.append(item)
@@ -114,7 +120,9 @@ def add_items(raw_items, dry_run=False):
     if added and not dry_run:
         data["updates"].extend(added)
         data["meta"]["updatedAt"] = today
-        data["meta"]["lastDailyUpdate"] = max(a["date"] for a in added)
+        daily_dates = [a["date"] for a in added if a["kind"] == "daily"]
+        if daily_dates:
+            data["meta"]["lastDailyUpdate"] = max(daily_dates)
         save(data)
 
     result = {

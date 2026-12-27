@@ -5,6 +5,15 @@
   var DATA = null;
   var companyMap = {};
   var typeIndex = {};
+  var PAGE = 80;
+  var shown = PAGE;
+  var sig = '';
+
+  var KIND_LABEL = { daily: '每日新增', baseline: '基线档案', history: '历史归档' };
+  var KIND_ORDER = ['daily', 'baseline', 'history'];
+
+  function kindLabel(k) { return KIND_LABEL[k] || '基线档案'; }
+  function kindClass(k) { return KIND_LABEL[k] ? k : 'baseline'; }
 
   var $ = function (sel) { return document.querySelector(sel); };
 
@@ -104,8 +113,9 @@
   function renderHero() {
     var el = $('#companyHero');
     var all = baseFilter({ ignoreType: true, ignoreKind: true });
-    var dailyCount = (state.company === 'all' ? DATA.updates : DATA.updates.filter(function (u) { return u.companyId === state.company; }))
-      .filter(function (u) { return u.kind === 'daily'; }).length;
+    var scope = state.company === 'all' ? DATA.updates : DATA.updates.filter(function (u) { return u.companyId === state.company; });
+    var dailyCount = scope.filter(function (u) { return u.kind === 'daily'; }).length;
+    var historyCount = scope.filter(function (u) { return u.kind === 'history'; }).length;
 
     if (state.company === 'all') {
       var dates = DATA.updates.map(function (u) { return u.date; }).sort();
@@ -120,6 +130,7 @@
         '<div class="ch-stats">' +
           '<div class="ch-stat"><b>' + DATA.companies.length + '</b><span>覆盖公司</span></div>' +
           '<div class="ch-stat"><b>' + DATA.updates.length + '</b><span>累计记录</span></div>' +
+          '<div class="ch-stat"><b>' + historyCount + '</b><span>历史归档</span></div>' +
           '<div class="ch-stat daily"><b>' + dailyCount + '</b><span>每日新增</span></div>' +
           '<div class="ch-stat"><b>' + esc(latest) + '</b><span>最新发布</span></div>' +
         '</div>';
@@ -143,7 +154,8 @@
         '<div class="badge-line">可预测性 ' + pill('pred', c.pred) + '</div>' +
       '</div></div>' +
       '<div class="ch-stats">' +
-        '<div class="ch-stat"><b>' + items.length + '</b><span>历史记录</span></div>' +
+        '<div class="ch-stat"><b>' + items.length + '</b><span>全部记录</span></div>' +
+        '<div class="ch-stat"><b>' + historyCount + '</b><span>历史归档</span></div>' +
         '<div class="ch-stat daily"><b>' + dailyCount + '</b><span>每日新增</span></div>' +
         '<div class="ch-stat"><b>' + esc(earliest) + '</b><span>最早记录</span></div>' +
         '<div class="ch-stat"><b>' + esc(latestC) + '</b><span>最新发布</span></div>' +
@@ -161,17 +173,28 @@
     $('#typeChips').innerHTML = tHtml;
 
     var kindBase = baseFilter({ ignoreKind: true });
-    var dN = kindBase.filter(function (u) { return u.kind === 'daily'; }).length;
-    var bN = kindBase.filter(function (u) { return u.kind !== 'daily'; }).length;
-    var kHtml = '<button class="filter-chip daily-chip' + (state.kind === 'daily' ? ' active' : '') + '" type="button" data-kind="daily">每日新增<span class="n">' + dN + '</span></button>';
-    kHtml += '<button class="filter-chip' + (state.kind === 'baseline' ? ' active' : '') + '" type="button" data-kind="baseline">基线档案<span class="n">' + bN + '</span></button>';
+    var kHtml = '';
+    KIND_ORDER.forEach(function (k) {
+      var n = kindBase.filter(function (u) { return (u.kind || 'baseline') === k; }).length;
+      if (!n && k !== 'daily') return;
+      kHtml += '<button class="filter-chip' + (k === 'daily' ? ' daily-chip' : '') + (k === 'history' ? ' history-chip' : '') +
+        (state.kind === k ? ' active' : '') + '" type="button" data-kind="' + k + '">' + kindLabel(k) + '<span class="n">' + n + '</span></button>';
+    });
     $('#kindChips').innerHTML = kHtml;
   }
 
   /* ---------- Timeline ---------- */
+  function filterSig() {
+    return [state.company, state.type, state.kind, state.q.trim(), state.sort].join('|');
+  }
+
   function renderTimeline() {
     var items = baseFilter();
     items.sort(function (a, b) { return state.sort === 'desc' ? cmpDate(b, a) : cmpDate(a, b); });
+
+    var cur = filterSig();
+    if (cur !== sig) { sig = cur; shown = PAGE; }
+    var visible = items.slice(0, shown);
 
     var tl = $('#timeline');
     if (!items.length) {
@@ -179,19 +202,19 @@
       $('#emptyState').classList.remove('hidden');
     } else {
       $('#emptyState').classList.add('hidden');
-      tl.innerHTML = items.map(function (u) {
+      var html = visible.map(function (u) {
         var c = getCompany(u.companyId);
-        var isDaily = u.kind === 'daily';
+        var k = kindClass(u.kind);
         var link = u.url
           ? '<a class="foot-link" href="' + esc(u.url) + '" target="_blank" rel="noopener">' + esc(u.linkLabel || '原文链接') + ' ↗</a>'
           : '<span class="foot-link disabled">原文链接未收录</span>';
         var wd = weekday(u.date);
-        return '<article class="item' + (isDaily ? ' is-daily' : '') + '">' +
+        return '<article class="item' + (k === 'daily' ? ' is-daily' : '') + (k === 'history' ? ' is-history' : '') + '">' +
           '<div class="item-rail"><time datetime="' + esc(u.date) + '">' + esc(u.date) + '</time>' + (wd ? '<span class="weekday">' + wd + '</span>' : '') + '</div>' +
           '<div class="item-card">' +
             '<div class="item-top">' +
               '<span class="type-pill ' + typeClass(u.sourceType) + '">' + esc(u.sourceType) + '</span>' +
-              '<span class="kind-badge ' + (isDaily ? 'daily' : 'baseline') + '">' + (isDaily ? '每日新增' : '基线档案') + '</span>' +
+              '<span class="kind-badge ' + k + '">' + kindLabel(k) + '</span>' +
               (state.company === 'all' && c ? '<span class="ticker">' + esc(c.name) + '</span>' : '') +
             '</div>' +
             '<h3>' + esc(u.title) + '</h3>' +
@@ -204,20 +227,29 @@
           '</div>' +
         '</article>';
       }).join('');
+      if (items.length > shown) {
+        html += '<div class="more-wrap"><button class="more-btn" type="button" data-more="1">显示更多（已显示 ' +
+          shown + ' / ' + items.length + ' 条，剩余 ' + (items.length - shown) + ' 条）</button></div>';
+      }
+      tl.innerHTML = html;
     }
 
     var c = state.company === 'all' ? null : getCompany(state.company);
     $('#resultCount').textContent = (c ? c.name + ' · ' : '全部公司 · ') + '共 ' + items.length + ' 条记录' +
       (state.type !== 'all' ? ' · 类型：' + state.type : '') +
-      (state.kind !== 'all' ? ' · ' + (state.kind === 'daily' ? '仅每日新增' : '仅基线档案') : '') +
+      (state.kind !== 'all' ? ' · 仅' + kindLabel(state.kind) : '') +
       (state.q.trim() ? ' · 关键词「' + state.q.trim() + '」' : '');
   }
 
   function renderMeta() {
     var daily = DATA.updates.filter(function (u) { return u.kind === 'daily'; });
+    var hist = DATA.updates.filter(function (u) { return u.kind === 'history'; });
     $('#statCompanies').textContent = DATA.companies.length;
     $('#statUpdates').textContent = DATA.updates.length;
+    $('#statHistory').textContent = hist.length;
     $('#statDaily').textContent = daily.length;
+    var hMeta = DATA.meta.history || {};
+    $('#metaHistory').textContent = hist.length ? (hMeta.range || (hist.map(function (u) { return u.date; }).sort()[0] + ' 起')) + ' · ' + hist.length + ' 条' : '暂无';
     $('#metaUpdated').textContent = DATA.meta.updatedAt || DATA.meta.cutoff || '—';
     $('#metaSchedule').textContent = DATA.meta.schedule || '每日 09:00（北京时间）';
     var latestDaily = daily.map(function (u) { return u.date; }).sort().pop();
@@ -248,6 +280,8 @@
       if (tc) { state.type = tc.getAttribute('data-type'); renderChips(); renderTimeline(); return; }
       var kc = e.target.closest('[data-kind]');
       if (kc) { state.kind = kc.getAttribute('data-kind'); renderChips(); renderTimeline(); return; }
+      var mb = e.target.closest('[data-more]');
+      if (mb) { shown += 200; renderTimeline(); return; }
     });
 
     var search = $('#searchInput');
@@ -286,6 +320,8 @@
     DATA.companies.forEach(function (c) { companyMap[c.id] = c; });
     DATA.meta.sourceTypes.forEach(function (t, i) { typeIndex[t] = i; });
     DATA.updates.forEach(function (u) { if (!u.kind) u.kind = 'baseline'; });
+    shown = PAGE;
+    sig = '';
     readHash();
     bind();
     renderAll();
