@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CEO 公开信息监测站 · 每日追踪</title>
+<meta name="description" content="追踪 22 家美国互联网、AI 基础设施与半导体企业核心高管的公开言论、财报电话会、致股东信与重大公告，支持按公司筛选与历史归档浏览。">
+<link rel="stylesheet" href="assets/styles.css">
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-in">
+    <div class="hero-top">
+      <div class="hero-copy">
+        <div class="kicker">EXECUTIVE SIGNAL MONITOR · 每日更新</div>
+        <h1>CEO 公开信息监测站</h1>
+        <p class="hero-sub">追踪 22 家美国互联网、AI 基础设施与半导体企业核心高管的公开言论、财报电话会、致股东信、主题演讲与重大公告。每日新增持续追加，历史信息按公司归类，随时可查。</p>
+      </div>
+      <div class="hero-stats" aria-label="站点统计">
+        <div class="stat"><b id="statCompanies">—</b><span>家公司</span></div>
+        <div class="stat"><b id="statUpdates">—</b><span>条记录</span></div>
+        <div class="stat accent"><b id="statDaily">—</b><span>条每日新增</span></div>
+      </div>
+    </div>
+    <div class="hero-meta">
+      <span class="meta-chip">数据更新至 <b id="metaUpdated">—</b></span>
+      <span class="meta-chip">同步节奏 <b id="metaSchedule">每日 09:00（北京时间）</b></span>
+      <span class="meta-chip">最近新增 <b id="metaLatestDaily">暂无</b></span>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" aria-label="公司筛选">
+    <div class="side-head">
+      <h2>按公司筛选</h2>
+      <span class="side-hint" id="sideHint"></span>
+    </div>
+    <button class="company-btn all-btn active" type="button" data-company="all">
+      <span class="cb-main"><span class="cb-name">全部公司</span><span class="cb-ceo">22 位 CEO · 全部动态</span></span>
+      <span class="cb-count" id="countAll">0</span>
+    </button>
+    <div id="companyList"></div>
+  </aside>
+
+  <main class="content">
+    <section id="companyHero" class="company-hero" aria-live="polite"></section>
+
+    <div class="toolbar">
+      <div class="search-wrap">
+        <input id="searchInput" type="search" placeholder="搜索标题、摘要、CEO 或关键词…" aria-label="搜索公开信息">
+      </div>
+      <div class="toolbar-row">
+        <div class="chip-group" id="typeChips" role="group" aria-label="信息来源类型"></div>
+        <div class="chip-group" id="kindChips" role="group" aria-label="记录类型"></div>
+        <button class="sort-btn" id="sortBtn" type="button" title="切换排序">最新优先 ↓</button>
+      </div>
+    </div>
+
+    <div class="result-bar">
+      <span id="resultCount">—</span>
+      <button id="resetBtn" class="link-btn" type="button">重置筛选</button>
+    </div>
+
+    <section id="timeline" class="timeline" aria-live="polite"></section>
+    <div id="emptyState" class="empty hidden">
+      <h3>没有符合条件的记录</h3>
+      <p>换一个关键词，或点击「重置筛选」查看全部信息。</p>
+    </div>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="footer-in">
+    <div>
+      <b>数据说明</b>：基线档案来自公开资料整理（截至 2026-12-27）；每日 09:00 定时任务检索新增公开信息后自动追加，并以「每日新增」标记。日期未精确到日的条目仅标注到月。原文链接以官方 IR、新闻室与公开页面为准，媒体报道仅作补充并标注。
+    </div>
+    <div class="footer-meta">数据文件：<code>data/updates.json</code> · 追加工具：<code>scripts/add_updates.py</code> · 静态站点，无外部依赖</div>
+  </div>
+</footer>
+
+<script src="data/updates.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
